@@ -22,13 +22,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# MediaPipe modellerinin eşzamanlı kare çakışmasında takılmaması için sıralı kilit
 analiz_kilidi = asyncio.Lock()
 
 
 def gorseli_base64_kodla(kare: np.ndarray) -> str:
-    # Metin ve çizim kenarlarında JPEG sıkıştırma bulanıklığı oluşmaması için yüksek kalite (90)
-    basarili, tampon = cv2.imencode(".jpg", kare, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+    basarili, tampon = cv2.imencode(".jpg", kare, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
     if not basarili:
         return ""
     return base64.b64encode(tampon.tobytes()).decode("utf-8")
@@ -40,7 +38,6 @@ def senkron_kare_isle(icerik: bytes, aktif_mod: str, reset_counter: bool):
     if kare is None:
         return None
 
-    # Performans kuralı: Her istekte yalnızca seçili moda ait MediaPipe modülü çalıştırılır
     if aktif_mod == "DRIVING":
         durum, ear, mar, mesaj, islenmis = yorgunluk_analiz_et(kare, sayaci_sifirla=reset_counter)
         metrikler = {"ear": ear, "mar": mar, "gesture": "NONE", "angle": 0.0, "rep_count": 0}
@@ -87,6 +84,21 @@ async def goruntu_analiz_et(
 
 
 if __name__ == "__main__":
+    import socket
     import uvicorn
+
+    yerel_ip = "127.0.0.1"
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            yerel_ip = s.getsockname()[0]
+    except Exception:
+        pass
+
+    print("=" * 62)
+    print(" BLUETECH AI GORUNTU ISLEME SUNUCUSU BASLATILIYOR")
+    print(f" Telefonda Ayarlar ekranina girilecek guncel IP adresi:")
+    print(f"   -> http://{yerel_ip}:8000")
+    print("=" * 62)
 
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
