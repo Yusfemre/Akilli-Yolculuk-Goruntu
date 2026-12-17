@@ -13,8 +13,9 @@ Performans optimizasyonu gereği **3 MediaPipe modeli aynı görüntü karesinde
 ```text
 vision-service/
   ├── main.py                   # FastAPI sunucusu (0.0.0.0:8000), CORS, asenkron kilit, /health ve /analyze
+  ├── pc_kamera_test.py         # Mobil uygulama olmadan doğrudan PC kamerasından (Webcam) bağımsız test arayüzü
   ├── modules/
-  │     ├── yorgunluk.py        # DRIVING modu: EAR, MAR, LAB+CLAHE gece görüşü, kişisel kalibrasyon, baş düşmesi
+  │     ├── yorgunluk.py        # DRIVING modu: Öklid EAR (1.5 sn) ve MAR (2.0 sn) yorgunluk tespiti
   │     ├── el_kontrol.py       # GESTURE modu: 21 el eklem noktası ile Başparmak Yukarı / Açık El tespiti
   │     └── esneme.py           # STRETCH modu: np.arctan2 kol kalkış açısı, hedef çizgisi ve 5 tekrar sayacı
   ├── requirements.txt
@@ -31,10 +32,7 @@ vision-service/
 
 $$\text{EAR} = \frac{\|p_2 - p_6\| + \|p_3 - p_5\|}{2 \cdot \|p_1 - p_4\|}$$
 
-- **Gece Sürüşü Otomatik Görüntü İyileştirme (`LAB + CLAHE`):** Görüntü `LAB` renk uzayına çevrilir; `L` (parlaklık) kanalının ortalaması `< 85` ise düşük ışık tespit edilerek otomatik **CLAHE (`clipLimit=2.5, tileGridSize=8x8`)** uygulanır.
-- **Kişiye Özel Göz Kalibrasyonu:** İlk 5 açık göz karesinden sürücünün doğal göz açıklığı ortalaması alınır ve eşik kişinin göz yapısının **`%72`'sine** (`[0.16, 0.24]` aralığında) otomatik kalibre edilir.
-- **Baş Düşmesi (Boyun Eğimi) Tespiti:** İki göz dış köşesi `(33 ve 263)` arasındaki doğrunun yatayla yaptığı açı `np.arctan2` ile ölçülür (`>= 22°` ve `1.5 sn`).
-- **Süre ve Histerezis Filtresi:** Göz kırpmaları ayırmak için **`1.5 sn`** kesintisiz göz kapalılığı, konuşma/su içmeyi ayırmak için **`2.0 sn`** kesintisiz ağız açıklığı şartı aranır.
+- **Süre Filtresi:** Anlık göz kırpmalarını ayırmak için **`1.5 sn`** kesintisiz göz kapalılığı (`EAR < 0.20`), konuşma veya su içmeyi ayırmak için **`2.0 sn`** kesintisiz ağız açıklığı (`MAR > 0.60`) şartı aranır.
 
 ### 2.2. Temassız El Hareketi Kontrolü (`modules/el_kontrol.py` — `mode="GESTURE"`)
 - MediaPipe **Hands** (21 eklem noktası) üzerinde işaret `(8,6)`, orta `(12,10)`, yüzük `(16,14)` ve serçe `(20,18)` parmak uçlarının bileğe `(0)` olan Öklid uzaklığı orta eklemlerle karşılaştırılır (`||uç - bilek|| > 1.18 * ||eklem - bilek||`):
@@ -77,11 +75,18 @@ $$\theta = \left| \operatorname{atan2}(C_y - A_y,\ C_x - A_x) - \operatorname{at
 
 ## 4. Kurulum ve Çalıştırma
 
+### A. FastAPI Sunucu Modu (Mobil Uygulama İle Entegre Çalışma)
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
 python main.py
 ```
-
 Sunucu yerel ağdaki mobil cihazlardan erişilebilmesi için `http://0.0.0.0:8000` adresinde çalışır. Gerekli MediaPipe `.task` modelleri ilk çalışmada otomatik indirilir.
+
+### B. Bağımsız PC Kamerası (Webcam) Modu (Mobil Uygulama Olmadan Doğrudan Test)
+Telefon bağlantısı olmadan doğrudan bilgisayar kamerasından tüm görüntü işleme modüllerini OpenCV penceresinde canlı denemek için:
+```powershell
+.\.venv\Scripts\python.exe pc_kamera_test.py
+```
+Açılan kamera penceresinde klavyeden **`1`** (Sürüş Yorgunluk EAR/MAR), **`2`** (Temassız El Hareketi), **`3`** (Esneme Koçu), **`R`** (Sayacı Sıfırla) ve **`Q`** (Çıkış) tuşlarıyla modlar arasında anlık geçiş yapabilirsiniz.
