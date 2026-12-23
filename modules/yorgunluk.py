@@ -26,22 +26,20 @@ def modeli_hazirla():
     return yuz_modeli
 
 
-# FaceMesh göz (p1..p6) ve iç dudak (p1..p6) nokta indeksleri
 SOL_GOZ = [33, 160, 158, 133, 153, 144]
 SAG_GOZ = [362, 385, 387, 263, 373, 380]
 DUDAK = [78, 81, 311, 308, 402, 178]
 
-EAR_ESIK = 0.20            # Göz kapalılık eşiği
-MAR_ESIK = 0.60            # Ağız açıklığı (esneme) eşiği
-GOZ_KAPALI_SURE_SN = 1.5   # Göz kırpmayı ayırmak için kesintisiz 2.0 sn kapalılık şartı
-ESNEME_SURE_SN = 2.0       # Konuşma / su içmeyi ayırmak için kesintisiz 3.0 sn açıklık şartı
+EAR_ESIK = 0.20            
+MAR_ESIK = 0.60            
+GOZ_KAPALI_SURE_SN = 1.5   
+ESNEME_SURE_SN = 2.0       
 
 goz_kapali_baslangic = None
 agiz_acik_baslangic = None
 
 
 def aciklik_orani_hesapla(noktalar, indeksler):
-    # Öklid mesafesiyle açıklık oranı: (||p2 - p6|| + ||p3 - p5||) / (2 * ||p1 - p4||)
     p1, p2, p3, p4, p5, p6 = [noktalar[i] for i in indeksler]
     dikey_1 = np.linalg.norm(p2 - p6)
     dikey_2 = np.linalg.norm(p3 - p5)
@@ -59,7 +57,7 @@ def yorgunluk_analiz_et(kare, sayaci_sifirla=False):
     rgb_kare = cv2.cvtColor(kare, cv2.COLOR_BGR2RGB)
     sonuc = modeli_hazirla().detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_kare))
 
-    # Yüz görünmüyorsa (ör. su şişesi/bardak yüzü kapattıysa) süre sayaçlarını sıfırla
+
     if not sonuc.face_landmarks:
         goz_kapali_baslangic = None
         agiz_acik_baslangic = None
@@ -71,7 +69,6 @@ def yorgunluk_analiz_et(kare, sayaci_sifirla=False):
     mar = round(aciklik_orani_hesapla(noktalar, DUDAK), 2)
     simdi = time.monotonic()
 
-    # 1. Göz kapalılık süresi: Normal göz kırpmada (< 2 sn) sıfırlanır
     if ear < EAR_ESIK:
         if goz_kapali_baslangic is None:
             goz_kapali_baslangic = simdi
@@ -80,7 +77,7 @@ def yorgunluk_analiz_et(kare, sayaci_sifirla=False):
         goz_kapali_baslangic = None
         goz_sure = 0.0
 
-    # 2. Ağız açıklık süresi: Konuşma veya kısa ağız açmada (< 3 sn) sıfırlanır
+    
     if mar > MAR_ESIK:
         if agiz_acik_baslangic is None:
             agiz_acik_baslangic = simdi
@@ -103,8 +100,8 @@ def yorgunluk_analiz_et(kare, sayaci_sifirla=False):
     cv2.putText(kare, f"EAR: {ear:.2f}  MAR: {mar:.2f}", (20, 38), cv2.FONT_HERSHEY_SIMPLEX, 0.75, renk, 2)
 
     if goz_sure > 0.2:
-        cv2.putText(kare, f"Goz Kapali: {goz_sure:.1f}/2.0 sn", (20, 72), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 180, 255), 2)
+        cv2.putText(kare, f"Goz Kapali: {goz_sure:.1f}/1.5 sn", (20, 72), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 180, 255), 2)
     if agiz_sure > 0.2:
-        cv2.putText(kare, f"Agiz Acik: {agiz_sure:.1f}/3.0 sn", (20, 102), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 180, 255), 2)
+        cv2.putText(kare, f"Agiz Acik: {agiz_sure:.1f}/2.0 sn", (20, 102), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 180, 255), 2)
 
     return durum, ear, mar, mesaj, kare
